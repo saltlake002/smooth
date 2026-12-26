@@ -26,6 +26,16 @@ const HINTS: &[&str] = &[
     "codice",
     "bestätigung",
     "bestatigung",
+    "验证码",
+    "动态码",
+    "校验码",
+    "登录码",
+    "安全码",
+    "确认码",
+    "认证码",
+    "动态密码",
+    "一次性密码",
+    "口令",
 ];
 
 fn plausible(tok: &str) -> bool {
@@ -43,7 +53,7 @@ pub fn find(text: &str) -> Option<String> {
     if !HINTS.iter().any(|h| low.contains(h)) {
         return None;
     }
-    let hint_at = HINTS.iter().filter_map(|h| low.find(h)).min().unwrap_or(0);
+    let hint_at = HINTS.iter().filter_map(|h| low.find(h)).min().map(|b| low[..b].chars().count()).unwrap_or(0);
     let bytes: Vec<char> = text.chars().collect();
     let mut toks: Vec<(usize, String, bool)> = Vec::new();
     let mut i = 0;
@@ -53,7 +63,7 @@ pub fn find(text: &str) -> Option<String> {
             while i < bytes.len() && bytes[i].is_ascii_alphanumeric() {
                 i += 1;
             }
-            let money = s > 0 && matches!(bytes[s - 1], '$' | '€' | '£' | '#' | '.' | ',' | ':' | '/' | '+' | '@')
+            let money = s > 0 && matches!(bytes[s - 1], '$' | '€' | '£' | '¥' | '￥' | '#' | '.' | ',' | ':' | '/' | '+' | '@')
                 || i < bytes.len() && matches!(bytes[i], ':' | '/' | '%' | '@')
                 || i + 1 < bytes.len() && matches!(bytes[i], '.' | ',') && bytes[i + 1].is_ascii_digit();
             let bad = money && !(s > 0 && bytes[s - 1] == ':' && (s < 2 || !bytes[s - 2].is_ascii_digit()));
@@ -84,10 +94,22 @@ mod tests {
         assert_eq!(find("Verification code: 7KQ2XM").as_deref(), Some("7KQ2XM"));
         assert_eq!(find("Kod: 0042. Ważny 10 minut").as_deref(), Some("0042"));
         assert_eq!(find("G-123456 is your Google verification code").as_deref(), Some("123456"));
+        assert_eq!(find("【支付宝】您的登录验证码是：482913，5分钟内有效。").as_deref(), Some("482913"));
+        assert_eq!(find("【微信】验证码 123 456，切勿泄露给他人").as_deref(), Some("123456"));
+        assert_eq!(find("您的动态密码为7KQ2XM，10分钟内有效").as_deref(), Some("7KQ2XM"));
+        assert_eq!(find("【银行】校验码：0042，请勿转发").as_deref(), Some("0042"));
     }
     #[test]
     fn ignores() {
-        for t in ["Meeting at 14:30 in room 204512", "Your code review is ready, 2026", "Kod rabatowy na zakupy za 199,99 zł", "Login from 192.168.1.10", "Order #123456 login to view"] {
+        for t in [
+            "Meeting at 14:30 in room 204512",
+            "Your code review is ready, 2026",
+            "Kod rabatowy na zakupy za 199,99 zł",
+            "Login from 192.168.1.10",
+            "Order #123456 login to view",
+            "【商城】验证码服务费￥1999已扣款",
+            "2026年验证码安全提醒",
+        ] {
             assert_eq!(find(t), None, "{t}");
         }
     }
